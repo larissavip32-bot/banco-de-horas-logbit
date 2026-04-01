@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banco de Horas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx-js-style.min.js"></script>
+<style>
+:root{
+  --bg:#F0EEE9;--surface:#FFFFFF;--surface2:#F7F6F3;--border:#E2DFD8;
+  --text:#1C1B19;--muted:#7A7670;--accent:#1F3864;--accent2:#2E5FA3;
+  --green:#1D9E75;--amber:#BA7517;--red:#C0392B;
+  --radius:10px;--radius-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:2.5rem 1rem}
+.app{max-width:660px;margin:0 auto}
+.header{margin-bottom:2rem}
+.header h1{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-bottom:4px}
+.header p{font-size:14px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1rem}
+.section-label{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem}
+.row{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.field{flex:1;min-width:130px;display:flex;flex-direction:column;gap:5px}
+.field label{font-size:13px;color:var(--muted)}
+input[type=text],input[type=number],textarea,select{
+  font-family:'DM Sans',sans-serif;font-size:14px;padding:9px 12px;
+  border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface2);color:var(--text);width:100%;transition:border .15s
+}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent2);background:#fff}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
+.metric{background:var(--surface2);border-radius:var(--radius);padding:1rem;text-align:center}
+.metric-label{font-size:12px;color:var(--muted);margin-bottom:4px}
+.metric-val{font-size:26px;font-weight:600;font-family:'DM Mono',monospace;letter-spacing:-.02em}
+.metric-val.ok{color:var(--green)}.metric-val.warn{color:var(--amber)}.metric-val.bad{color:var(--red)}
+.exemplo-banner{background:#FFF8EC;border:1px solid #F5DFA0;border-radius:var(--radius);padding:10px 14px;font-size:13px;color:#7A5B0A;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px}
+.items-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.item-row{display:flex;gap:8px;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;flex-wrap:wrap}
+.item-row.is-example{border-style:dashed;border-color:#E8D598;background:#FFFCF0}
+.example-pill{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:#F5DFA0;color:#7A5B0A;padding:2px 7px;border-radius:999px;white-space:nowrap;flex-shrink:0}
+.item-row input[type=text]{flex:1;min-width:160px;background:transparent;border-color:transparent;padding:4px 6px}
+.item-row input[type=text]:focus{background:#fff;border-color:var(--accent2)}
+.item-row input[type=number]{width:64px;background:transparent;border-color:transparent;padding:4px 6px;text-align:center}
+.item-row input[type=number]:focus{background:#fff;border-color:var(--accent2)}
+.item-row select{width:112px;background:transparent;border-color:transparent;padding:4px 6px;font-size:13px}
+.item-row select:focus{background:#fff;border-color:var(--accent2)}
+.btn-remove{background:none;border:none;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:0 2px;flex-shrink:0}
+.btn-remove:hover{color:var(--red)}
+.btn-add{width:100%;padding:10px;background:none;border:1px dashed var(--border);border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--muted);cursor:pointer;transition:all .15s}
+.btn-add:hover{background:var(--surface2);border-color:var(--accent2);color:var(--accent)}
+.btn-dl{width:100%;padding:14px;margin-top:4px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-lg);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn-dl:hover{background:var(--accent2)}
+.status-msg{font-size:13px;text-align:center;margin-top:10px;min-height:20px}
+.status-msg.ok{color:var(--green)}.status-msg.warn{color:var(--amber)}.status-msg.bad{color:var(--red)}
+.alert{font-size:13px;padding:8px 12px;border-radius:var(--radius);margin-top:8px}
+.alert.warn{background:#FFF8EC;color:#7A5B0A;border:1px solid #F5DFA0}
+.alert.bad{background:#FEF0F0;color:var(--red);border:1px solid #F5C2C2}
+@media(max-width:480px){.metrics{grid-template-columns:repeat(2,1fr)}.row{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>⏱ Banco de Horas</h1>
+    <p>Preencha os dados e gere sua planilha de proposta</p>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Dados gerais</div>
+    <div class="row">
+      <div class="field"><label>Seu nome</label><input type="text" id="nome" placeholder="Ex: Ana Silva"></div>
+      <div class="field"><label>Saldo total (h)</label><input type="number" id="saldo" value="0" min="0" step="0.5"></div>
+      <div class="field"><label>Reserva de segurança (h)</label><input type="number" id="reserva" value="0" min="0" step="0.5"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Horário de trabalho</label><input type="text" id="horario" placeholder="Ex: 10h – 19h (almoço 1h)"></div>
+      <div class="field"><label>Formato de trabalho</label><input type="text" id="formato" placeholder="Ex: Híbrido (1x presencial)"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Resumo do saldo</div>
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Saldo total</div><div class="metric-val" id="m-total">0h</div></div>
+      <div class="metric"><div class="metric-label">A usar</div><div class="metric-val" id="m-usar">0h</div></div>
+      <div class="metric"><div class="metric-label">Vai restar</div><div class="metric-val ok" id="m-rest">0h</div></div>
+    </div>
+    <div id="saldo-alert"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Proposta de uso das horas</div>
+    <div class="exemplo-banner" id="exemplo-banner">
+      <span>💡</span>
+      <span><strong>Estes são apenas exemplos.</strong> Edite, remova ou adicione novos itens conforme sua necessidade. Os itens marcados como "Exemplo" não serão destacados na planilha final.</span>
+    </div>
+    <div class="items-list" id="items-list"></div>
+    <button class="btn-add" id="btn-add">+ Adicionar item</button>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Observações para o gestor (opcional)</div>
+    <textarea id="obs" rows="3" placeholder="Ex: Solicito aprovação da proposta abaixo para uso do banco de horas acumulado..."></textarea>
+  </div>
+
+  <button class="btn-dl" id="btn-dl">⬇ Baixar planilha formatada (.xlsx)</button>
+  <div class="status-msg" id="dl-msg"></div>
+</div>
+
+<script>
+const EXEMPLOS=[
+  {desc:"Sexta-feira – Ida ao banco (almoço estendido)",hrs:2,status:"Proposta",ex:true},
+  {desc:"Saída antecipada em dia presencial (deslocamento)",hrs:1,status:"Proposta",ex:true},
+  {desc:"Saída cedo em dia home office",hrs:1,status:"Proposta",ex:true},
+  {desc:"Saída cedo em dia home office",hrs:1,status:"Proposta",ex:true},
+  {desc:"Folga parcial / compromisso pessoal",hrs:2,status:"Proposta",ex:true},
+];
+let items=EXEMPLOS.map((d,i)=>({...d,id:i}));
+let nextId=items.length;
+
+const getNum=id=>parseFloat(document.getElementById(id).value)||0;
+const calcUsed=()=>items.reduce((s,i)=>s+i.hrs,0);
+
+function updateMetrics(){
+  const total=getNum('saldo'),reserva=getNum('reserva'),usado=calcUsed(),rest=total-usado;
+  document.getElementById('m-total').textContent=total+'h';
+  document.getElementById('m-usar').textContent=usado+'h';
+  const mR=document.getElementById('m-rest');
+  mR.textContent=rest+'h';
+  const al=document.getElementById('saldo-alert');
+  if(usado>total){mR.className='metric-val bad';al.innerHTML='<div class="alert bad">⚠ O total de horas propostas ultrapassa o saldo disponível.</div>';}
+  else if(reserva>0&&rest<reserva){mR.className='metric-val warn';al.innerHTML=`<div class="alert warn">⚠ Restarão ${rest}h, abaixo da reserva de segurança de ${reserva}h.</div>`;}
+  else{mR.className='metric-val ok';al.innerHTML='';}
+  document.getElementById('exemplo-banner').style.display=items.some(i=>i.ex)?'flex':'none';
+}
+
+function renderItems(){
+  const list=document.getElementById('items-list');
+  list.innerHTML='';
+  items.forEach(item=>{
+    const row=document.createElement('div');
+    row.className='item-row'+(item.ex?' is-example':'');
+    row.innerHTML=`${item.ex?'<span class="example-pill">Exemplo</span>':''}
+      <input type="text" placeholder="Descrição do uso" value="${item.desc.replace(/"/g,'&quot;')}" oninput="updateDesc(${item.id},this.value)">
+      <input type="number" min="0.5" max="24" step="0.5" value="${item.hrs}" oninput="updateHrs(${item.id},this.value)" title="Horas">
+      <select onchange="updateStatus(${item.id},this.value)">
+        <option value="Proposta"${item.status==='Proposta'?' selected':''}>Proposta</option>
+        <option value="Aprovado"${item.status==='Aprovado'?' selected':''}>Aprovado</option>
+      </select>
+      <button class="btn-remove" onclick="removeItem(${item.id})" title="Remover">×</button>`;
+    list.appendChild(row);
+  });
+  updateMetrics();
+}
+
+function updateDesc(id,v){const i=items.find(i=>i.id===id);i.desc=v;i.ex=false;updateMetrics();}
+function updateHrs(id,v){items.find(i=>i.id===id).hrs=parseFloat(v)||0;updateMetrics();}
+function updateStatus(id,v){items.find(i=>i.id===id).status=v;}
+function removeItem(id){items=items.filter(i=>i.id!==id);renderItems();}
+document.getElementById('btn-add').onclick=()=>{items.push({id:nextId++,desc:'',hrs:1,status:'Proposta',ex:false});renderItems();};
+['saldo','reserva'].forEach(id=>document.getElementById(id).addEventListener('input',updateMetrics));
+
+// ── Excel ─────────────────────────────────────────────────────
+const C={AE:"1F3864",AM:"2E5FA3",AC:"D6E4F7",AH:"BDD7EE",VC:"E2EFDA",AM2:"FFF2CC",CZ:"F2F2F2",BR:"FFFFFF",PT:"000000"};
+const brd=()=>{const t={style:"thin",color:{rgb:"BFBFBF"}};return{top:t,bottom:t,left:t,right:t};};
+function cs(bg,fc,bold,sz,ha,wrap){
+  return{fill:{fgColor:{rgb:bg||C.BR}},font:{name:"Arial",sz:sz||10,bold:!!bold,color:{rgb:fc||C.PT}},alignment:{horizontal:ha||"left",vertical:"center",wrapText:!!wrap},border:brd()};
+}
+function mc(v,s){return{v,s,t:typeof v==='number'?'n':'s'};}
+function ec(bg){return mc("",cs(bg));}
+
+document.getElementById('btn-dl').onclick=function(){
+  const nome=document.getElementById('nome').value||'Colaborador';
+  const saldo=getNum('saldo'),reserva=getNum('reserva'),usado=calcUsed(),restante=saldo-usado;
+  const horario=document.getElementById('horario').value||'-';
+  const formato=document.getElementById('formato').value||'-';
+  const obs=document.getElementById('obs').value||'';
+
+  const wb={SheetNames:[],Sheets:{}};
+
+  // ABA 1
+  (function(){
+    const ws={};
+    const M=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]=mc(v,s);};
+    const E=(r,c,bg)=>{ws[XLSX.utils.encode_cell({r,c})]=ec(bg);};
+
+    M(0,0,"⏱  Banco de Horas – Proposta de Uso",cs(C.AE,C.BR,true,14,"center"));
+    [1,2,3].forEach(c=>E(0,c,C.AE));
+
+    [["Colaborador:",nome],["Data:",new Date().toLocaleDateString('pt-BR')],["Jornada:",horario],["Formato:",formato]].forEach(([l,v],i)=>{
+      M(i+1,0,l,cs(C.CZ,C.PT,true,10));M(i+1,1,v,cs(C.CZ,C.PT,false,10));[2,3].forEach(c=>E(i+1,c,C.CZ));
+    });
+    [0,1,2,3].forEach(c=>E(5,c,C.BR));
+
+    M(6,0,"RESUMO DO SALDO",cs(C.AM,C.BR,true,11,"center"));[1,2,3].forEach(c=>E(6,c,C.AM));
+    [["Saldo total",saldo+"h"],["Total a usar",usado+"h"],["Vai restar após uso",restante+"h"],["Reserva de segurança sugerida",reserva+"h"]].forEach(([l,v],i)=>{
+      const bg=i%2===0?C.CZ:C.BR;
+      M(7+i,0,l,cs(bg,C.PT,false,10));M(7+i,1,v,cs(bg,C.PT,true,10,"center"));[2,3].forEach(c=>E(7+i,c,bg));
+    });
+    [0,1,2,3].forEach(c=>E(11,c,C.BR));
+
+    M(12,0,"PROPOSTA DE USO DAS HORAS",cs(C.AM,C.BR,true,11,"center"));[1,2,3].forEach(c=>E(12,c,C.AM));
+    M(13,0,"Situação / Uso",cs(C.AH,C.PT,true,10,"center"));
+    M(13,1,"Horas",cs(C.AH,C.PT,true,10,"center"));
+    M(13,2,"Status",cs(C.AH,C.PT,true,10,"center"));
+    E(13,3,C.AH);
+
+    items.forEach((item,i)=>{
+      const bg=i%2===0?C.CZ:C.BR;
+      const sBg=item.status==="Aprovado"?C.VC:C.AM2;
+      M(14+i,0,item.desc,cs(bg,C.PT,false,10));
+      M(14+i,1,item.hrs+"h",cs(bg,C.PT,false,10,"center"));
+      M(14+i,2,item.status,cs(sBg,C.PT,false,10,"center"));
+      E(14+i,3,bg);
+    });
+
+    const tr=14+items.length;
+    [0,1,2,3].forEach(c=>E(tr,c,C.BR));
+    M(tr+1,0,"TOTAL A USAR",cs(C.AC,C.PT,true,10));M(tr+1,1,usado+"h",cs(C.AC,C.PT,true,11,"center"));[2,3].forEach(c=>E(tr+1,c,C.AC));
+    M(tr+2,0,"RESERVA MANTIDA",cs(C.VC,C.PT,true,10));M(tr+2,1,restante+"h",cs(C.VC,C.PT,true,11,"center"));[2,3].forEach(c=>E(tr+2,c,C.VC));
+
+    let lastRow=tr+2;
+    if(obs){
+      [0,1,2,3].forEach(c=>E(tr+3,c,C.BR));
+      M(tr+4,0,"OBSERVAÇÕES PARA O GESTOR",cs(C.AM,C.BR,true,11));[1,2,3].forEach(c=>E(tr+4,c,C.AM));
+      M(tr+5,0,obs,{...cs(C.CZ,C.PT,false,10,undefined,true)});[1,2,3].forEach(c=>E(tr+5,c,C.CZ));
+      lastRow=tr+5;
+    }
+
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow+1,c:3}});
+    ws['!cols']=[{wch:44},{wch:14},{wch:16},{wch:4}];
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:3}},{s:{r:6,c:0},e:{r:6,c:3}},{s:{r:12,c:0},e:{r:12,c:3}}];
+    wb.SheetNames.push("Resumo");wb.Sheets["Resumo"]=ws;
+  })();
+
+  // ABA 2
+  (function(){
+    const ws={};
+    const M=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]=mc(v,s);};
+    const E=(r,c,bg)=>{ws[XLSX.utils.encode_cell({r,c})]=ec(bg);};
+
+    M(0,0,"DETALHAMENTO – ITENS PROPOSTOS",cs(C.AE,C.BR,true,14,"center"));[1,2,3].forEach(c=>E(0,c,C.AE));
+    [0,1,2,3].forEach(c=>E(1,c,C.BR));
+    ["Situação / Uso","Horas","Status","Situação para o gestor"].forEach((h,i)=>M(2,i,h,cs(C.AH,C.PT,true,10,"center")));
+
+    items.forEach((item,i)=>{
+      const bg=i%2===0?C.CZ:C.BR;
+      const sBg=item.status==="Aprovado"?C.VC:C.AM2;
+      M(3+i,0,item.desc,cs(bg,C.PT,false,10));
+      M(3+i,1,item.hrs,cs(bg,C.PT,false,10,"center"));
+      M(3+i,2,item.status,cs(sBg,C.PT,false,10,"center"));
+      M(3+i,3,item.status==="Aprovado"?"Confirmado pelo gestor":"Aguardando aprovação",cs(bg,C.PT,true,10));
+    });
+
+    const tr=3+items.length;
+    [0,1,2,3].forEach(c=>E(tr,c,C.BR));
+    M(tr+1,0,"TOTAL",cs(C.AC,C.PT,true,10));M(tr+1,1,usado,cs(C.AC,C.PT,true,11,"center"));[2,3].forEach(c=>E(tr+1,c,C.AC));
+    M(tr+2,0,"Saldo restante após uso",cs(C.VC,C.PT,true,10));M(tr+2,1,restante,cs(C.VC,C.PT,true,11,"center"));[2,3].forEach(c=>E(tr+2,c,C.VC));
+
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:tr+3,c:3}});
+    ws['!cols']=[{wch:44},{wch:10},{wch:14},{wch:30}];
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:3}}];
+    wb.SheetNames.push("Detalhamento");wb.Sheets["Detalhamento"]=ws;
+  })();
+
+  const filename=`banco_horas_${nome.replace(/\s+/g,'_')}_${new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')}.xlsx`;
+  XLSX.writeFile(wb,filename);
+
+  const msg=document.getElementById('dl-msg');
+  msg.className='status-msg ok';msg.textContent=`✓ "${filename}" gerado com sucesso!`;
+  setTimeout(()=>{msg.textContent='';},4000);
+};
+
+renderItems();
+</script>
+</body>
+</html>
